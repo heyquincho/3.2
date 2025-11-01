@@ -1,0 +1,307 @@
+Step 1: pom.xml
+  <project xmlns="http://maven.apache.org/POM/4.0.0" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.pblj</groupId>
+    <artifactId>spring-hibernate-app</artifactId>
+    <version>1.0</version>
+
+    <dependencies>
+
+        <!-- Spring Core + ORM -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>6.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-orm</artifactId>
+            <version>6.1.0</version>
+        </dependency>
+
+        <!-- Hibernate -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>6.4.1.Final</version>
+        </dependency>
+
+        <!-- MySQL Connector -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.3.0</version>
+        </dependency>
+
+        <!-- Jakarta Persistence API -->
+        <dependency>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+            <version>3.1.0</version>
+        </dependency>
+
+        <!-- Logging -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <version>2.0.12</version>
+        </dependency>
+
+    </dependencies>
+
+</project>
+
+  Step 2: Entity Class (Employee.java)
+
+package com.pblj.app.entity;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "employee")
+public class Employee {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    @Column(name = "name")
+    private String name;
+
+    @Column(name = "department")
+    private String department;
+
+    @Column(name = "salary")
+    private double salary;
+
+    public Employee() {}
+
+    public Employee(String name, String department, double salary) {
+        this.name = name;
+        this.department = department;
+        this.salary = salary;
+    }
+
+    // Getters, setters, toString()
+    public int getId() { return id; }
+    public void setId(int id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+    public double getSalary() { return salary; }
+    public void setSalary(double salary) { this.salary = salary; }
+
+    @Override
+    public String toString() {
+        return id + " | " + name + " | " + department + " | " + salary;
+    }
+}
+
+Step 3: DAO Layer
+
+package com.pblj.app.dao;
+
+import java.util.List;
+import com.pblj.app.entity.Employee;
+
+public interface EmployeeDAO {
+    void save(Employee employee);
+    List<Employee> findAll();
+    Employee findById(int id);
+    void update(Employee employee);
+    void delete(int id);
+}
+
+EmployeeDAOImpl.java
+
+  package com.pblj.app.dao;
+
+import java.util.List;
+import com.pblj.app.entity.Employee;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class EmployeeDAOImpl implements EmployeeDAO {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public void save(Employee employee) {
+        entityManager.persist(employee);
+    }
+
+    @Override
+    public List<Employee> findAll() {
+        return entityManager.createQuery("from Employee", Employee.class).getResultList();
+    }
+
+    @Override
+    public Employee findById(int id) {
+        return entityManager.find(Employee.class, id);
+    }
+
+    @Override
+    public void update(Employee employee) {
+        entityManager.merge(employee);
+    }
+
+    @Override
+    public void delete(int id) {
+        Employee emp = findById(id);
+        if (emp != null) entityManager.remove(emp);
+    }
+}
+
+Step 4: Service Layer
+
+package com.pblj.app.service;
+
+import java.util.List;
+import com.pblj.app.entity.Employee;
+
+public interface EmployeeService {
+    void addEmployee(Employee employee);
+    List<Employee> getAllEmployees();
+    Employee getEmployeeById(int id);
+    void updateEmployee(Employee employee);
+    void deleteEmployee(int id);
+}
+
+EmployeeServiceImpl.java
+
+  package com.pblj.app.service;
+
+import java.util.List;
+import com.pblj.app.dao.EmployeeDAO;
+import com.pblj.app.entity.Employee;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class EmployeeServiceImpl implements EmployeeService {
+
+    @Autowired
+    private EmployeeDAO employeeDAO;
+
+    @Override
+    @Transactional
+    public void addEmployee(Employee employee) {
+        employeeDAO.save(employee);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Employee> getAllEmployees() {
+        return employeeDAO.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Employee getEmployeeById(int id) {
+        return employeeDAO.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public void updateEmployee(Employee employee) {
+        employeeDAO.update(employee);
+    }
+
+    @Override
+    @Transactional
+    public void deleteEmployee(int id) {
+        employeeDAO.delete(id);
+    }
+}
+
+Step 5: Spring Configuration (AppConfig.java)
+
+package com.pblj.app.config;
+
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.orm.jpa.*;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import jakarta.persistence.EntityManagerFactory;
+import javax.sql.DataSource;
+
+@Configuration
+@ComponentScan(basePackages = "com.pblj.app")
+@EnableTransactionManagement
+public class AppConfig {
+
+    @Bean
+    public DataSource dataSource() {
+        DriverManagerDataSource ds = new DriverManagerDataSource();
+        ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
+        ds.setUrl("jdbc:mysql://localhost:3306/pblj_db?useSSL=false");
+        ds.setUsername("root");
+        ds.setPassword("password");
+        return ds;
+    }
+
+    @Bean
+    public LocalContainerEntityManagerFactoryBean entityManagerFactory() {
+        LocalContainerEntityManagerFactoryBean emf = new LocalContainerEntityManagerFactoryBean();
+        emf.setDataSource(dataSource());
+        emf.setPackagesToScan("com.pblj.app.entity");
+        emf.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        return emf;
+    }
+
+    @Bean
+    public JpaTransactionManager transactionManager(EntityManagerFactory emf) {
+        return new JpaTransactionManager(emf);
+    }
+}
+
+
+Step 6: Main Runner (MainApp.java)
+
+package com.pblj.app.main;
+
+import com.pblj.app.config.AppConfig;
+import com.pblj.app.entity.Employee;
+import com.pblj.app.service.EmployeeService;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class MainApp {
+    public static void main(String[] args) {
+        AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(AppConfig.class);
+
+        EmployeeService service = context.getBean(EmployeeService.class);
+
+        // CREATE
+        service.addEmployee(new Employee("Alice", "HR", 50000));
+        service.addEmployee(new Employee("Bob", "IT", 70000));
+
+        // READ
+        System.out.println("\nAll Employees:");
+        service.getAllEmployees().forEach(System.out::println);
+
+        // UPDATE
+        Employee emp = service.getEmployeeById(1);
+        emp.setSalary(55000);
+        service.updateEmployee(emp);
+
+        System.out.println("\nAfter Update:");
+        service.getAllEmployees().forEach(System.out::println);
+
+        // DELETE
+        service.deleteEmployee(2);
+        System.out.println("\nAfter Delete:");
+        service.getAllEmployees().forEach(System.out::println);
+
+        context.close();
+    }
+}
